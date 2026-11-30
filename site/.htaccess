@@ -1,0 +1,49 @@
+# ============================================================
+# たちばなベイクリニック 静的サイト用 セキュリティ設定（Apache）
+# ============================================================
+
+# --- HTTPS へ強制リダイレクト ---
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTPS} !=on
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+</IfModule>
+
+# --- ディレクトリ一覧を無効化 ---
+Options -Indexes
+
+# --- 隠しファイル（.git, .env など）へのアクセス禁止 ---
+<FilesMatch "^\.">
+  Require all denied
+</FilesMatch>
+
+<IfModule mod_headers.c>
+  # HSTS：1年間 HTTPS のみで接続（サブドメインも HTTPS 化済みの場合のみ includeSubDomains を残す）
+  Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+
+  # CSP：外部スクリプトを一切読み込まない構成のため厳格に設定
+  # （JSON-LD は実行されないデータなので script-src 'none' でも問題なし）
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'none'; style-src 'self'; img-src 'self' data: https://tachibana-bay.com; font-src 'self'; connect-src 'none'; media-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests"
+
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "DENY"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"
+  Header always set Cross-Origin-Opener-Policy "same-origin"
+
+  # サーバ情報の露出を抑える
+  Header always unset X-Powered-By
+  Header unset X-Powered-By
+</IfModule>
+
+# --- キャッシュ（CSS は長め、HTML は短め） ---
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType text/css "access plus 30 days"
+  ExpiresByType text/html "access plus 10 minutes"
+</IfModule>
+
+# --- 圧縮 ---
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css application/json image/svg+xml
+</IfModule>
